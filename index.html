@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="color-scheme" content="light only">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="My家計簿">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <title>My家計簿</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=M+PLUS+Rounded+1c:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: #f2f1ed;
+      --surface: #ffffff;
+      --ink: #2c2a28;
+      --ink-muted: #8a857d;
+      --accent-exp: #ff6b4a;
+      --accent-inc: #16a374;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: 'M PLUS Rounded 1c', 'Inter', -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", sans-serif;
+      background-color: var(--bg-outer);
+      color: var(--ink);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .num-font {
+      font-family: 'Inter', 'M PLUS Rounded 1c', sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      height: 100vh;
+      height: 100dvh;
+      background-color: var(--surface);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 36px rgba(44, 42, 40, 0.08);
+    }
+    .cat-btn {
+      transition: transform 0.08s ease, background-color 0.14s ease;
+    }
+    .cat-btn:active {
+      transform: scale(0.92);
+    }
+    .key-btn {
+      transition: background-color 0.08s ease;
+      user-select: none;
+    }
+    .key-btn:active {
+      background-color: #eceae4;
+    }
+    .hide-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .hide-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .spin-anim {
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP BAR: INPUT MODE -->
+    <header id="header-input" class="shrink-0 bg-white px-4 pt-2.5 pb-1.5 flex items-center gap-2">
+      <div class="flex-1 grid grid-cols-2 bg-[#f3f2ee] p-1 rounded-full">
+        <button id="typeExpenseBtn" type="button" class="py-1.5 rounded-full text-sm font-bold bg-[#ff6b4a] text-white shadow-sm transition">支出</button>
+        <button id="typeIncomeBtn" type="button" class="py-1.5 rounded-full text-sm font-bold text-[#78736b] hover:text-[#2c2a28] transition">収入</button>
+      </div>
+      <button id="openFixedBtn" type="button" class="shrink-0 h-9 px-3 rounded-full bg-[#f3f2ee] hover:bg-[#eae7e0] text-[#5c5852] text-xs font-bold flex items-center gap-1 transition" title="毎月の固定費を一括登録">
+        <svg class="w-3.5 h-3.5 text-[#6366f1]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        <span>固定費</span>
+      </button>
+    </header>
+
+    <!-- TOP BAR: REPORT / HISTORY MODE -->
+    <header id="header-month" class="shrink-0 bg-white border-b border-[#f0eee9] px-3 py-2 hidden items-center justify-between">
+      <div class="w-9"></div>
+      <div class="flex items-center gap-1">
+        <button id="monthPrevBtn" type="button" class="w-9 h-9 rounded-full hover:bg-[#f4f2ed] flex items-center justify-center text-[#5c5852]" aria-label="前の月">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <label class="relative inline-flex items-center justify-center cursor-pointer px-2 py-1 rounded-full hover:bg-[#f4f2ed] transition" title="タップで年月を直接選択">
+          <span id="currentMonthLabel" class="text-base font-bold text-[#2c2a28] min-w-[92px] text-center">2027年1月</span>
+          <input id="monthJumpInput" type="month" value="2027-01" class="absolute inset-0 opacity-0 cursor-pointer">
+        </label>
+        <button id="monthNextBtn" type="button" class="w-9 h-9 rounded-full hover:bg-[#f4f2ed] flex items-center justify-center text-[#5c5852]" aria-label="次の月">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+      <button id="reloadBtn" type="button" class="w-9 h-9 rounded-full hover:bg-[#f4f2ed] flex items-center justify-center text-[#78736b]" aria-label="最新データを取得" title="最新データを読み込み">
+        <svg id="reloadIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </header>
+
+    <!-- TAB 1: INPUT (Fits 100dvh with zero outer scroll) -->
+    <section id="view-input" class="flex-1 min-h-0 flex flex-col bg-white">
+      <!-- Borderless Category Grid -->
+      <div id="categoryGrid" class="flex-1 min-h-0 overflow-y-auto hide-scrollbar px-3 py-1 grid grid-cols-4 content-start gap-y-2 gap-x-1"></div>
+
+      <!-- Bottom Input Sheet -->
+      <div class="shrink-0 border-t border-[#eeece6] bg-[#faf9f6]">
+        <!-- Amount Row -->
+        <div class="px-4 pt-2 pb-1 flex items-center justify-between gap-2 bg-white">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="selectedCatBadge" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0"></span>
+            <span id="selectedCatName" class="text-sm font-bold text-[#2c2a28] truncate">飲食</span>
+          </div>
+          <div class="text-right min-w-0">
+            <div id="exprPreview" class="num-font text-[11px] text-[#9c968d] leading-tight h-3.5 truncate"></div>
+            <div id="amountDisplay" class="num-font text-[26px] leading-tight font-bold tracking-tight text-[#2c2a28]">¥0</div>
+          </div>
+        </div>
+
+        <!-- Japanese Date Pill + Flat Memo Row -->
+        <div class="px-4 pb-1.5 flex items-center gap-2 bg-white">
+          <label class="relative inline-flex items-center gap-1.5 bg-[#f4f3ef] hover:bg-[#eceae4] text-[#4a4742] text-xs font-bold rounded-full px-3 py-1.5 cursor-pointer shrink-0">
+            <svg class="w-3.5 h-3.5 text-[#8a857d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            <span id="dateLabel">1/20 (水)</span>
+            <input id="dateInput" type="date" class="absolute inset-0 opacity-0 w-full h-full cursor-pointer">
+          </label>
+          <input id="memoInput" type="text" placeholder="メモを追加" class="flex-1 min-w-0 bg-transparent text-sm text-[#2c2a28] placeholder-[#b5b0a6] py-1 px-1 focus:outline-none">
+          <button id="memoDoneBtn" type="button" class="hidden shrink-0 px-2.5 py-1 rounded-full bg-[#2c2a28] text-white text-[11px] font-bold">完了</button>
+        </div>
+
+        <!-- 1-Tap Frequent Memo Suggestions for Selected Category -->
+        <div id="memoSuggestRow" class="px-4 pb-2 bg-white border-b border-[#eeece6] flex items-center gap-1.5 overflow-x-auto hide-scrollbar hidden"></div>
+
+        <div id="keypadArea">
+        <!-- Slim Calculator Operator Strip -->
+        <div class="grid grid-cols-5 gap-px bg-[#eae7e0] border-b border-[#eae7e0]">
+          <button type="button" data-op="+" class="key-btn num-font h-10 bg-[#f7f6f2] text-lg font-bold text-[#5c5852]">+</button>
+          <button type="button" data-op="-" class="key-btn num-font h-10 bg-[#f7f6f2] text-lg font-bold text-[#5c5852]">−</button>
+          <button type="button" data-op="*" class="key-btn num-font h-10 bg-[#f7f6f2] text-lg font-bold text-[#5c5852]">×</button>
+          <button type="button" data-op="/" class="key-btn num-font h-10 bg-[#f7f6f2] text-lg font-bold text-[#5c5852]">÷</button>
+          <button type="button" data-op="=" class="key-btn num-font h-10 bg-[#efede8] text-lg font-bold text-[#2c2a28]">=</button>
+        </div>
+
+        <!-- Seamless Flat Keypad -->
+        <div class="grid grid-cols-4 gap-px bg-[#eae7e0]">
+          <button type="button" data-key="7" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">7</button>
+          <button type="button" data-key="8" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">8</button>
+          <button type="button" data-key="9" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">9</button>
+          <button type="button" data-key="BS" class="key-btn h-14 bg-[#f7f6f2] text-[#5c5852] flex items-center justify-center" aria-label="1文字消す">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><path d="M18 9l-6 6"/><path d="M12 9l6 6"/></svg>
+          </button>
+
+          <button type="button" data-key="4" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">4</button>
+          <button type="button" data-key="5" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">5</button>
+          <button type="button" data-key="6" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">6</button>
+          <button type="button" data-key="C" class="key-btn num-font h-14 bg-[#f7f6f2] text-sm font-bold text-[#78736b]">クリア</button>
+
+          <button type="button" data-key="1" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">1</button>
+          <button type="button" data-key="2" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">2</button>
+          <button type="button" data-key="3" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">3</button>
+          <button id="submitBtn" type="button" class="row-span-2 bg-[#ff6b4a] hover:bg-[#f25a38] active:opacity-90 text-white font-bold text-sm flex flex-col items-center justify-center gap-0.5 transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+            <span>登録</span>
+          </button>
+
+          <button type="button" data-key="0" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">0</button>
+          <button type="button" data-key="00" class="key-btn num-font h-14 bg-white text-xl font-bold text-[#2c2a28]">00</button>
+          <button type="button" data-key="000" class="key-btn num-font h-14 bg-white text-lg font-bold text-[#78736b]">000</button>
+        </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REPORT -->
+    <section id="view-report" class="flex-1 min-h-0 overflow-y-auto bg-[#faf9f6] p-4 space-y-3.5 hidden">
+      <!-- Goal & Expedition Gauge Card -->
+      <div class="bg-white rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold text-[#8a857d]">今月の目標・遠征ゲージ</h2>
+          <button id="editGoalBtn" type="button" class="text-[11px] font-bold text-[#ff6b4a] hover:underline">目標を編集</button>
+        </div>
+        <!-- Daily Living Budget Bar -->
+        <div class="space-y-1">
+          <div class="flex items-baseline justify-between text-xs">
+            <span class="font-bold text-[#2c2a28]">普段使い予算（株負け・推し活抜き）</span>
+            <span id="dailyBudgetText" class="num-font font-bold text-[#5c5852]">¥0 / ¥25,000</span>
+          </div>
+          <div class="w-full h-2 bg-[#f2f0eb] rounded-full overflow-hidden">
+            <div id="dailyBudgetBar" class="h-full rounded-full bg-[#3b82f6] transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="dailyBudgetSub" class="text-[11px] text-[#8a857d]">残り ¥25,000</div>
+        </div>
+        <!-- Expedition / Savings Target Bar -->
+        <div class="space-y-1 pt-2 border-t border-[#f3f1ec]">
+          <div class="flex items-baseline justify-between text-xs">
+            <span id="saveGoalTitle" class="font-bold text-[#2c2a28]">遠征・就活貯金（今月の収支）</span>
+            <span id="saveGoalText" class="num-font font-bold text-[#16a374]">¥0 / ¥80,000</span>
+          </div>
+          <div class="w-full h-2 bg-[#f2f0eb] rounded-full overflow-hidden">
+            <div id="saveGoalBar" class="h-full rounded-full bg-[#16a374] transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="saveGoalSub" class="text-[11px] text-[#8a857d]">目標まであと ホテル日勤 0回分</div>
+        </div>
+      </div>
+
+      <!-- Clean Summary Strip -->
+      <div class="bg-white rounded-2xl p-4 grid grid-cols-2 gap-y-3 gap-x-4">
+        <div>
+          <div class="text-[11px] text-[#8a857d]">支出合計</div>
+          <div id="kpiExpense" class="num-font text-lg font-bold text-[#ff6b4a] mt-0.5">¥0</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-[#8a857d]">収入合計</div>
+          <div id="kpiIncome" class="num-font text-lg font-bold text-[#16a374] mt-0.5">¥0</div>
+        </div>
+        <div class="pt-2.5 border-t border-[#f2f0eb]">
+          <div class="text-[11px] text-[#8a857d]">収支差額</div>
+          <div id="kpiBalance" class="num-font text-base font-bold text-[#2c2a28] mt-0.5">¥0</div>
+        </div>
+        <div class="pt-2.5 border-t border-[#f2f0eb]">
+          <div class="text-[11px] text-[#8a857d]">株負け抜き支出</div>
+          <div id="kpiExStock" class="num-font text-base font-bold text-[#3b82f6] mt-0.5">¥0</div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="bg-white rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold text-[#8a857d]">カテゴリ別 支出割合</h2>
+          <span id="chartEmptyNote" class="text-xs text-[#b5b0a6] hidden">支出データなし</span>
+        </div>
+        <div class="relative h-52">
+          <canvas id="expenseChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 6-Month Trend Bar Chart -->
+      <div class="bg-white rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="text-xs font-bold text-[#8a857d]">直近6ヶ月の収支推移</h2>
+          <div class="inline-flex bg-[#f3f2ee] p-0.5 rounded-full">
+            <button id="trendExStockBtn" type="button" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2c2a28] shadow-sm">株負け抜き</button>
+            <button id="trendAllBtn" type="button" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold text-[#78736b]">すべて</button>
+          </div>
+        </div>
+        <div class="relative h-44">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Category Ranking -->
+      <div class="bg-white rounded-2xl p-4">
+        <h2 class="text-xs font-bold text-[#8a857d] mb-3">カテゴリ別 ランキング</h2>
+        <div id="categoryRankingList" class="space-y-3"></div>
+      </div>
+
+      <!-- Single Item TOP 10 -->
+      <div class="bg-white rounded-2xl p-4">
+        <h2 class="text-xs font-bold text-[#8a857d] mb-2">単一の金額順位 TOP 10</h2>
+        <div id="top10List" class="divide-y divide-[#f3f1ec]"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORY & CALENDAR -->
+    <section id="view-history" class="flex-1 min-h-0 overflow-y-auto bg-[#faf9f6] p-4 space-y-3 hidden">
+      <!-- Mode Switcher & CSV Export -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="inline-flex bg-[#efede8] p-0.5 rounded-full">
+          <button type="button" data-hmode="calendar" class="hmode-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-[#2c2a28] shadow-sm">カレンダー</button>
+          <button type="button" data-hmode="list" class="hmode-btn px-3 py-1 rounded-full text-xs font-bold text-[#78736b]">リスト</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="exportCsvBtn" type="button" class="px-3 py-1.5 rounded-full bg-white hover:bg-[#f2f0eb] text-[#2c2a28] text-xs font-bold border border-[#e5e2db] transition">CSV出力</button>
+        </div>
+      </div>
+
+      <!-- Full-History Keyword Search -->
+      <div class="relative flex items-center">
+        <svg class="w-4 h-4 text-[#a39e95] absolute left-3 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="historySearchInput" type="search" placeholder="全期間からメモ・カテゴリ検索..." class="w-full bg-white border border-[#eae7e0] rounded-full pl-9 pr-8 py-2 text-xs text-[#2c2a28] placeholder-[#a39e95] focus:outline-none focus:border-[#ff6b4a]">
+        <button id="clearSearchBtn" type="button" class="hidden absolute right-2.5 w-5 h-5 rounded-full bg-[#f3f2ee] text-[#78736b] text-[10px] font-bold items-center justify-center">✕</button>
+      </div>
+      <div id="searchSummaryBar" class="hidden bg-[#fff6f3] border border-[#ffe0d6] rounded-2xl px-3.5 py-2 flex items-center justify-between text-xs">
+        <span id="searchSummaryCount" class="font-bold text-[#2c2a28]"></span>
+        <span id="searchSummaryTotal" class="num-font font-bold text-[#ff6b4a]"></span>
+      </div>
+
+      <!-- Calendar View Container -->
+      <div id="calendarWrap" class="bg-white rounded-2xl p-3 space-y-2">
+        <div class="grid grid-cols-7 text-center text-[10px] font-bold text-[#9c968d]">
+          <span class="text-[#ff6b4a]">日</span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span class="text-[#3b82f6]">土</span>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-y-1 gap-x-0.5"></div>
+      </div>
+
+      <!-- Selected Day Header (Calendar Mode) or Filter Row (List Mode) -->
+      <div id="calendarDayHeader" class="flex items-center justify-between px-1">
+        <span id="selectedDayTitle" class="text-xs font-bold text-[#5c5852]">すべての記録</span>
+        <button id="clearDayFilterBtn" type="button" class="text-[11px] font-bold text-[#ff6b4a] hidden">月の全件を表示</button>
+      </div>
+
+      <div id="listFilterRow" class="hidden items-center gap-1.5">
+        <button type="button" data-filter="all" class="hist-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-[#2c2a28] text-white">すべて</button>
+        <button type="button" data-filter="支出" class="hist-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-[#78736b]">支出</button>
+        <button type="button" data-filter="収入" class="hist-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-[#78736b]">収入</button>
+      </div>
+
+      <!-- Transaction List (tap row to edit) -->
+      <div id="historyList" class="bg-white rounded-2xl divide-y divide-[#f3f1ec] overflow-hidden"></div>
+
+      <!-- Subtle Sync Status Footer -->
+      <div class="flex items-center justify-center gap-2 pt-1">
+        <span id="syncBadge" class="text-[11px] font-medium text-[#9c968d]">未連携（ローカル保存モード）</span>
+        <button id="openSyncBtn" type="button" class="text-[11px] font-bold text-[#ff6b4a] underline underline-offset-2">連携設定</button>
+      </div>
+    </section>
+
+    <!-- Bottom Navigation -->
+    <nav class="shrink-0 bg-white border-t border-[#eeece6] grid grid-cols-3">
+      <button type="button" data-tab="input" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-[#ff6b4a]">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        <span class="text-[10px] font-bold">入力</span>
+      </button>
+      <button type="button" data-tab="report" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-[#a39e95]">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.2 15.9A10 10 0 1 1 8 2.8"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
+        <span class="text-[10px] font-bold">レポート</span>
+      </button>
+      <button type="button" data-tab="history" class="nav-btn py-2.5 flex flex-col items-center gap-0.5 text-[#a39e95]">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+        <span class="text-[10px] font-bold">履歴</span>
+      </button>
+    </nav>
+
+    <!-- Loading Pill -->
+    <div id="loadingPill" class="fixed top-3 left-1/2 -translate-x-1/2 bg-[#2c2a28]/90 text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-lg hidden items-center gap-2 z-50">
+      <svg class="w-3.5 h-3.5 spin-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+      <span id="loadingText">同期中...</span>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-[#2c2a28] text-white text-xs font-bold px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+      登録しました
+    </div>
+
+    <!-- Edit Record Modal -->
+    <div id="editModal" class="fixed inset-0 bg-black/35 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#2c2a28]">記録を編集</h3>
+          <button id="closeEditBtn" type="button" class="w-7 h-7 rounded-full bg-[#f4f2ed] text-[#78736b] text-xs font-bold">✕</button>
+        </div>
+        <div class="grid grid-cols-2 bg-[#f3f2ee] p-1 rounded-full">
+          <button id="editTypeExp" type="button" class="py-1 rounded-full text-xs font-bold bg-[#ff6b4a] text-white">支出</button>
+          <button id="editTypeInc" type="button" class="py-1 rounded-full text-xs font-bold text-[#78736b]">収入</button>
+        </div>
+        <div class="space-y-2">
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">カテゴリ</label>
+            <select id="editCategory" class="mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm font-bold text-[#2c2a28] focus:outline-none"></select>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="text-[11px] font-bold text-[#8a857d]">金額</label>
+              <input id="editAmount" type="number" min="1" class="num-font mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm font-bold text-[#2c2a28] focus:outline-none">
+            </div>
+            <div>
+              <label class="text-[11px] font-bold text-[#8a857d]">日付</label>
+              <input id="editDate" type="date" class="num-font mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-2.5 py-2 text-xs font-bold text-[#2c2a28] focus:outline-none">
+            </div>
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">メモ</label>
+            <input id="editMemo" type="text" placeholder="店名・イベント名など" class="mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm text-[#2c2a28] focus:outline-none">
+          </div>
+        </div>
+        <div class="flex items-center gap-2 pt-1">
+          <button id="editDeleteBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-[#fff1ed] text-[#ff6b4a] text-xs font-bold">削除</button>
+          <button id="editSaveBtn" type="button" class="flex-1 py-2.5 rounded-2xl bg-[#2c2a28] text-white text-xs font-bold">変更を保存</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fixed Subscriptions Modal -->
+    <div id="fixedModal" class="fixed inset-0 bg-black/35 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#2c2a28]">毎月の固定費（サブスク）</h3>
+          <button id="closeFixedBtn" type="button" class="w-7 h-7 rounded-full bg-[#f4f2ed] text-[#78736b] text-xs font-bold">✕</button>
+        </div>
+        <div id="fixedList" class="divide-y divide-[#f3f1ec] max-h-48 overflow-y-auto"></div>
+        <!-- Add new fixed item -->
+        <div class="flex items-center gap-1.5 pt-2 border-t border-[#f3f1ec]">
+          <input id="newFixedName" type="text" placeholder="項目名（例: Spotify）" class="flex-1 min-w-0 bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-2.5 py-1.5 text-xs text-[#2c2a28]">
+          <input id="newFixedAmt" type="number" placeholder="金額" class="num-font w-20 bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-2.5 py-1.5 text-xs text-[#2c2a28]">
+          <button id="addFixedItemBtn" type="button" class="px-3 py-1.5 rounded-xl bg-[#f3f2ee] hover:bg-[#eae7e0] text-xs font-bold text-[#2c2a28]">追加</button>
+        </div>
+        <button id="applyFixedAllBtn" type="button" class="w-full py-2.5 rounded-2xl bg-[#ff6b4a] hover:bg-[#f25a38] text-white text-xs font-bold transition">今月分をまとめて登録</button>
+      </div>
+    </div>
+
+    <!-- Goal Settings Modal -->
+    <div id="goalModal" class="fixed inset-0 bg-black/35 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#2c2a28]">目標・遠征ゲージの設定</h3>
+          <button id="closeGoalBtn" type="button" class="w-7 h-7 rounded-full bg-[#f4f2ed] text-[#78736b] text-xs font-bold">✕</button>
+        </div>
+        <div class="space-y-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">普段使い予算（月額・円）</label>
+            <input id="goalDailyInput" type="number" min="1000" step="1000" class="num-font mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm font-bold text-[#2c2a28]">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">遠征・貯金目標の名前</label>
+            <input id="goalNameInput" type="text" class="mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm text-[#2c2a28]">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">遠征・貯金目標額（円）</label>
+            <input id="goalSaveInput" type="number" min="1000" step="1000" class="num-font mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-sm font-bold text-[#2c2a28]">
+          </div>
+        </div>
+        <button id="saveGoalBtn" type="button" class="w-full py-2.5 rounded-2xl bg-[#2c2a28] text-white text-xs font-bold">目標を保存</button>
+      </div>
+    </div>
+    <!-- Sync API Settings Modal -->
+    <div id="syncModal" class="fixed inset-0 bg-black/35 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+      <div class="bg-white rounded-3xl p-5 w-full max-w-sm space-y-3 shadow-xl">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-[#2c2a28]">スプレッドシート連携設定</h3>
+          <button id="closeSyncBtn" type="button" class="w-7 h-7 rounded-full bg-[#f4f2ed] text-[#78736b] text-xs font-bold">✕</button>
+        </div>
+        <p class="text-[11px] text-[#78736b] leading-relaxed">GASのウェブアプリURLと合言葉を入れると、2台のスマホでスプレッドシートと自動同期されます（端末内にだけ保存されます）。</p>
+        <div class="space-y-2.5">
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">GASウェブアプリURL</label>
+            <input id="syncUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-xs text-[#2c2a28] focus:outline-none">
+          </div>
+          <div>
+            <label class="text-[11px] font-bold text-[#8a857d]">合言葉（APIキー）</label>
+            <input id="syncKeyInput" type="text" placeholder="mykakeibo2027" class="mt-0.5 w-full bg-[#faf9f6] border border-[#eae7e0] rounded-xl px-3 py-2 text-xs font-bold text-[#2c2a28] focus:outline-none">
+          </div>
+        </div>
+        <button id="saveSyncBtn" type="button" class="w-full py-2.5 rounded-2xl bg-[#ff6b4a] hover:bg-[#f25a38] text-white text-xs font-bold transition">接続して同期する</button>
+        <button id="copyShareLinkBtn" type="button" class="w-full py-2 rounded-2xl bg-[#f3f2ee] hover:bg-[#eae7e0] text-[#2c2a28] text-xs font-bold transition">2台目スマホ用クイック連携URLをコピー</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Unified single-color pop line-icon SVG paths (24x24) — preserved verbatim
+    const ICONS = {
+      utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3v7"/>',
+      train: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="M8 18l-2 4"/><path d="M16 18l2 4"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/>',
+      star: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9-4.3-4.1 5.9-.9Z"/>',
+      mic: '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>',
+      plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2Z"/>',
+      briefcase: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/>',
+      bag: '<path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+      candy: '<circle cx="12" cy="12" r="5"/><path d="M7.5 10.5 4 8l1 4-1 4 3.5-2.5"/><path d="M16.5 10.5 20 8l-1 4 1 4-3.5-2.5"/>',
+      drink: '<path d="M7 8h10l-1.2 12a2 2 0 0 1-2 1.8h-3.6a2 2 0 0 1-2-1.8L7 8Z"/><path d="M6 8h12"/><path d="M12 8l1.5-5H16"/>',
+      coffee: '<path d="M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M7 5v1"/><path d="M11 4v2"/>',
+      repeat: '<path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/>',
+      scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/>',
+      gamepad: '<rect x="2" y="6" width="20" height="12" rx="5"/><path d="M6 12h4"/><path d="M8 10v4"/><circle cx="15.5" cy="11" r="1"/><circle cx="18" cy="13" r="1"/>',
+      wheel: '<circle cx="12" cy="11" r="7"/><circle cx="12" cy="11" r="2"/><path d="M12 4v5"/><path d="M12 13v5"/><path d="M5 11h5"/><path d="M14 11h5"/><path d="M8 21l4-8 4 8"/>',
+      ticket: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4Z"/><path d="M13 6v12"/>',
+      music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+      pill: '<path d="M10.5 20.5 20.5 10.5a4.95 4.95 0 1 0-7-7L3.5 13.5a4.95 4.95 0 1 0 7 7Z"/><path d="M8.5 8.5l7 7"/>',
+      gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/><path d="M12 8H8.5a2.5 2.5 0 1 1 0-5C11 3 12 8 12 8Z"/><path d="M12 8h3.5a2.5 2.5 0 1 0 0-5C13 3 12 8 12 8Z"/>',
+      trendDown: '<path d="M22 17l-8.5-8.5-5 5L2 7"/><path d="M16 17h6v-6"/>',
+      box: '<path d="M21 8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="M3.3 7 12 12l8.7-5"/><path d="M12 22V12"/>',
+      yen: '<path d="M6 3l6 8 6-8"/><path d="M12 11v10"/><path d="M7 14h10"/><path d="M7 18h10"/>',
+      bike: '<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M6 17l4-7h5l3 7"/><path d="M10 10l-1-3H7"/><path d="M15 10l2-4h2"/>',
+      coin: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10"/><path d="M9.5 10h5"/><path d="M9.5 14h5"/>',
+      trendUp: '<path d="M22 7l-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/>',
+      receipt: '<path d="M5 3v18l3-2 2 2 2-2 2 2 2-2 3 2V3l-3 2-2-2-2 2-2-2-2 2-3-2Z"/><path d="M9 9h6"/><path d="M9 13h6"/>',
+      wallet: '<path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/><path d="M16 12h5"/><circle cx="16" cy="12" r="1"/>'
+    };
+
+    const EXPENSE_CATEGORIES = [
+      { name: '飲食', icon: 'utensils', color: '#ff6b4a', bg: '#fff1ed' },
+      { name: '交通', icon: 'train', color: '#3b82f6', bg: '#eff6ff' },
+      { name: 'あいどる', icon: 'star', color: '#ec4899', bg: '#fdf2f8' },
+      { name: 'ライブ', icon: 'mic', color: '#8b5cf6', bg: '#f5f3ff' },
+      { name: '旅', icon: 'plane', color: '#0ea5e9', bg: '#f0f9ff' },
+      { name: '就活', icon: 'briefcase', color: '#475569', bg: '#f1f5f9' },
+      { name: 'もの', icon: 'bag', color: '#f59e0b', bg: '#fffbeb' },
+      { name: 'おやつ', icon: 'candy', color: '#f43f5e', bg: '#fff1f2' },
+      { name: 'のみもの', icon: 'drink', color: '#06b6d4', bg: '#ecfeff' },
+      { name: 'Teatime', icon: 'coffee', color: '#b45309', bg: '#fef3c7' },
+      { name: 'サブスク', icon: 'repeat', color: '#6366f1', bg: '#eef2ff' },
+      { name: '美容', icon: 'scissors', color: '#d946ef', bg: '#fdf4ff' },
+      { name: 'あそび', icon: 'gamepad', color: '#10b981', bg: '#ecfdf5' },
+      { name: '遊園地', icon: 'wheel', color: '#f97316', bg: '#fff7ed' },
+      { name: '紙', icon: 'ticket', color: '#14b8a6', bg: '#f0fdfa' },
+      { name: 'maimai', icon: 'music', color: '#2563eb', bg: '#eff6ff' },
+      { name: '医療・くすり', icon: 'pill', color: '#ef4444', bg: '#fef2f2' },
+      { name: '交際・プレゼント', icon: 'gift', color: '#e11d48', bg: '#fff1f2' },
+      { name: '株負け', icon: 'trendDown', color: '#64748b', bg: '#f1f5f9' },
+      { name: '他', icon: 'box', color: '#78716c', bg: '#f5f5f4' }
+    ];
+
+    const INCOME_CATEGORIES = [
+      { name: '給与', icon: 'yen', color: '#16a374', bg: '#ecfdf5' },
+      { name: 'ウーバー', icon: 'bike', color: '#059669', bg: '#ecfdf5' },
+      { name: '配当', icon: 'coin', color: '#eab308', bg: '#fefce8' },
+      { name: '株勝ち', icon: 'trendUp', color: '#10b981', bg: '#ecfdf5' },
+      { name: '経費', icon: 'receipt', color: '#0284c7', bg: '#f0f9ff' },
+      { name: 'おこづかい', icon: 'wallet', color: '#f97316', bg: '#fff7ed' }
+    ];
+
+    const NON_DAILY_CATS = ['株負け', 'あいどる', 'ライブ', '旅', '紙', '就活'];
+    const HOTEL_SHIFT_PAY = 8880; // 1110円 × 8時間
+    const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+    const STORAGE_KEY = 'my_kakeibo_records_v3';
+    const FIXED_KEY = 'my_kakeibo_fixed_v1';
+    const GOAL_KEY = 'my_kakeibo_goals_v1';
+    const API_CFG_KEY = 'my_kakeibo_api_cfg_v1';
+    const PENDING_QUEUE_KEY = 'my_kakeibo_pending_v1';
+    let lastKnownToday = '';
+    const isGAS = typeof google !== 'undefined' && google.script && google.script.run;
+
+    function getApiCfg() {
+      try {
+        const raw = localStorage.getItem(API_CFG_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.url) return parsed;
+        }
+      } catch (e) {}
+      return { url: '', key: '' };
+    }
+
+    function hasRemoteAPI() {
+      const cfg = getApiCfg();
+      return Boolean(cfg.url && cfg.url.startsWith('https://'));
+    }
+
+    async function apiGet(action) {
+      const cfg = getApiCfg();
+      const sep = cfg.url.includes('?') ? '&' : '?';
+      const url = `${cfg.url}${sep}action=${encodeURIComponent(action)}&key=${encodeURIComponent(cfg.key || '')}&_t=${Date.now()}`;
+      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+      const data = await res.json();
+      if (!data || data.ok === false) throw new Error((data && data.error) || 'API error');
+      return data;
+    }
+
+    async function apiPost(action, payload) {
+      const cfg = getApiCfg();
+      const res = await fetch(cfg.url, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ key: cfg.key || '', action, payload })
+      });
+      const data = await res.json();
+      if (!data || data.ok === false) throw new Error((data && data.error) || 'API error');
+      return data;
+    }
+
+    const DEFAULT_SAMPLE_RECORDS = [
+      { id: 's1', date: '2027-01-05', type: '支出', category: '飲食', amount: 2000, memo: '友達とごはん（サンプル）' },
+      { id: 's2', date: '2027-01-10', type: '支出', category: 'あいどる', amount: 6000, memo: 'コメントチェキ（サンプル）' },
+      { id: 's3', date: '2027-01-12', type: '支出', category: '就活', amount: 1800, memo: '証明写真・備品（サンプル）' },
+      { id: 's4', date: '2027-01-15', type: '収入', category: '給与', amount: 62160, memo: 'ホテル日勤7回分（サンプル）' },
+      { id: 's5', date: '2027-01-18', type: '収入', category: 'ウーバー', amount: 18500, memo: '週末稼働（サンプル）' }
+    ];
+
+    const DEFAULT_FIXED_ITEMS = [
+      { id: 'f1', name: 'ファンクラブ', category: 'サブスク', amount: 880 },
+      { id: 'f2', name: 'Gemini学割', category: 'サブスク', amount: 1280 }
+    ];
+
+    const DEFAULT_GOALS = {
+      dailyBudget: 25000,
+      saveGoalName: '2月・4月遠征＆就活貯金',
+      saveGoalAmount: 80000
+    };
+
+    let state = {
+      activeTab: 'input',
+      type: '支出',
+      category: '飲食',
+      amountStr: '0',
+      calcAcc: null,
+      calcOp: null,
+      calcWaitingNext: false,
+      currentMonth: '2027-01',
+      historyMode: 'calendar',
+      historyFilter: 'all',
+      selectedDay: null,
+      records: [],
+      fixedItems: [],
+      goals: { ...DEFAULT_GOALS },
+      editingId: null,
+      editType: '支出',
+      searchQuery: '',
+      trendExcludeStock: true,
+      chartInstance: null,
+      trendChartInstance: null
+    };
+
+    function getCatMeta(type, name) {
+      const list = type === '支出' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+      return list.find(c => c.name === name) || { name: name, icon: 'box', color: '#78716c', bg: '#f5f5f4' };
+    }
+
+    function svgIcon(key, cls) {
+      const path = ICONS[key] || ICONS.box;
+      return `<svg class="${cls || 'w-5 h-5'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">${path}</svg>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatYen(num) {
+      const sign = num < 0 ? '-' : '';
+      return sign + '¥' + Math.abs(Math.round(num)).toLocaleString('ja-JP');
+    }
+
+    function formatShortYen(num) {
+      if (num >= 10000) return (num / 10000).toFixed(1).replace(/\.0$/, '') + '万';
+      return num.toLocaleString('ja-JP');
+    }
+
+    function formatJapaneseDate(isoStr) {
+      if (!isoStr || !isoStr.includes('-')) return '今日';
+      const [y, m, d] = isoStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const w = WEEKDAYS[dt.getDay()] || '';
+      return `${m}/${d} (${w})`;
+    }
+
+    function formatJapaneseMonth(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return `${y}年${m}月`;
+    }
+
+    function setLoading(show, text) {
+      const el = document.getElementById('loadingPill');
+      if (text) document.getElementById('loadingText').textContent = text;
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+      const icon = document.getElementById('reloadIcon');
+      if (icon) icon.classList.toggle('spin-anim', show);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('opacity-0'), 1800);
+    }
+
+    function loadLocal(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(fallback));
+    }
+
+    function saveLocal(key, val) {
+      try {
+        localStorage.setItem(key, JSON.stringify(val));
+      } catch (e) {}
+    }
+
+    function getTodayStr() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getPendingQueue() {
+      return loadLocal(PENDING_QUEUE_KEY, []);
+    }
+
+    function addToPendingQueue(rec) {
+      const q = getPendingQueue();
+      q.push(rec);
+      saveLocal(PENDING_QUEUE_KEY, q);
+      updateSyncBadge();
+    }
+
+    let flushingQueue = false;
+    async function flushPendingQueue(showMsg) {
+      if (flushingQueue || !hasRemoteAPI()) return;
+      const q = getPendingQueue();
+      if (!q.length) return;
+      flushingQueue = true;
+      setLoading(true, `未送信 ${q.length}件を送信中...`);
+      try {
+        await apiPost('addBatchRecords', q);
+        saveLocal(PENDING_QUEUE_KEY, []);
+        flushingQueue = false;
+        updateSyncBadge();
+        fetchFromGAS(false);
+        if (showMsg) showToast(`未送信${q.length}件を同期しました`);
+      } catch (e) {
+        flushingQueue = false;
+        setLoading(false);
+      }
+    }
+
+    function renderMemoSuggestions() {
+      const row = document.getElementById('memoSuggestRow');
+      if (!row) return;
+      const counts = {};
+      state.records.forEach(r => {
+        if (r.type !== state.type || r.category !== state.category) return;
+        const m = (r.memo || '').trim();
+        if (!m || /^\[.+\]$/.test(m)) return;
+        counts[m] = (counts[m] || 0) + 1;
+      });
+      const top = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(x => x[0]);
+      if (top.length === 0) {
+        row.classList.add('hidden');
+        row.innerHTML = '';
+        return;
+      }
+      row.classList.remove('hidden');
+      row.innerHTML = top.map(m =>
+        `<button type="button" data-msug="${escapeHtml(m)}" class="shrink-0 px-2.5 py-1 rounded-full bg-[#f4f3ef] hover:bg-[#eae7e0] text-[11px] font-bold text-[#5c5852] transition">${escapeHtml(m)}</button>`
+      ).join('');
+    }
+
+    function updateDateLabel() {
+      const val = document.getElementById('dateInput').value;
+      document.getElementById('dateLabel').textContent = formatJapaneseDate(val);
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById('syncBadge');
+      if (!badge) return;
+      const pending = getPendingQueue().length;
+      if (pending > 0) {
+        badge.textContent = `未送信 ${pending}件あり（電波復帰で自動同期）`;
+        badge.className = 'text-[11px] font-bold text-[#ff6b4a]';
+      } else if (isGAS || hasRemoteAPI()) {
+        badge.textContent = 'Googleスプレッドシートと自動同期中';
+        badge.className = 'text-[11px] font-bold text-[#16a374]';
+      } else {
+        badge.textContent = '未連携（ローカル保存モード）';
+        badge.className = 'text-[11px] font-medium text-[#9c968d]';
+      }
+    }
+
+    function fetchFromGAS(showMsg) {
+      if (isGAS) {
+        setLoading(true, '読み込み中...');
+        google.script.run
+          .withSuccessHandler(rows => {
+            state.records = Array.isArray(rows) ? rows.map(r => ({
+              id: String(r.id),
+              date: r.date,
+              type: r.type,
+              category: r.category,
+              amount: Number(r.actual || r.amount) || 0,
+              memo: r.memo || ''
+            })) : [];
+            setLoading(false);
+            renderAll();
+            if (showMsg) showToast('最新データを取得しました');
+          })
+          .withFailureHandler(() => {
+            setLoading(false);
+            showToast('読み込みに失敗しました');
+          })
+          .getRecords();
+
+        if (google.script.run.getGoals) {
+          google.script.run
+            .withSuccessHandler(g => {
+              if (g && g.dailyBudget) {
+                state.goals = { ...DEFAULT_GOALS, ...g };
+                saveLocal(GOAL_KEY, state.goals);
+                if (state.activeTab === 'report') renderReport();
+              }
+            })
+            .getGoals();
+        }
+        return;
+      }
+
+      if (hasRemoteAPI()) {
+        setLoading(true, '同期中...');
+        apiGet('init')
+          .then(res => {
+            const rows = res.records || [];
+            const serverRecs = Array.isArray(rows) ? rows.map(r => ({
+              id: String(r.id),
+              date: r.date,
+              type: r.type,
+              category: r.category,
+              amount: Number(r.actual || r.amount) || 0,
+              memo: r.memo || ''
+            })) : [];
+            const pending = getPendingQueue();
+            state.records = serverRecs.concat(pending);
+            saveLocal(STORAGE_KEY, state.records);
+            if (res.goals && res.goals.dailyBudget) {
+              state.goals = { ...DEFAULT_GOALS, ...res.goals };
+              saveLocal(GOAL_KEY, state.goals);
+            }
+            setLoading(false);
+            renderAll();
+            if (showMsg) showToast('最新データを取得しました');
+          })
+          .catch(() => {
+            setLoading(false);
+            renderAll();
+            showToast('同期に失敗しました（設定を確認）');
+          });
+        return;
+      }
+
+      renderAll();
+      if (showMsg) showToast('未連携モードです（履歴→連携設定）');
+    }
+
+    function openSyncModal() {
+      const cfg = getApiCfg();
+      document.getElementById('syncUrlInput').value = cfg.url || '';
+      document.getElementById('syncKeyInput').value = cfg.key || 'mykakeibo2027';
+      const modal = document.getElementById('syncModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSyncModal() {
+      const modal = document.getElementById('syncModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveSyncConfig() {
+      const url = document.getElementById('syncUrlInput').value.trim();
+      const key = document.getElementById('syncKeyInput').value.trim();
+      if (!url || !url.startsWith('https://')) {
+        showToast('https:// から始まるGAS URLを入れてください');
+        return;
+      }
+      saveLocal(API_CFG_KEY, { url, key });
+      closeSyncModal();
+      updateSyncBadge();
+      fetchFromGAS(true);
+    }
+
+    function copyShareLink() {
+      const url = document.getElementById('syncUrlInput').value.trim() || getApiCfg().url;
+      const key = document.getElementById('syncKeyInput').value.trim() || getApiCfg().key;
+      if (!url) {
+        showToast('先にGAS URLを入力してください');
+        return;
+      }
+      const base = location.origin + location.pathname;
+      const share = `${base}?api=${encodeURIComponent(url)}&key=${encodeURIComponent(key || '')}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(share).then(() => showToast('2台目用URLをコピーしました'));
+      } else {
+        prompt('このURLを2台目で開いてください', share);
+      }
+    }
+
+    function initData() {
+      // Support 1-tap quick setup link (?api=...&key=...)
+      try {
+        const params = new URLSearchParams(location.search);
+        const qApi = params.get('api');
+        const qKey = params.get('key');
+        if (qApi && qApi.startsWith('https://')) {
+          saveLocal(API_CFG_KEY, { url: qApi, key: qKey || '' });
+          if (history.replaceState) {
+            history.replaceState(null, '', location.pathname);
+          }
+        }
+      } catch (e) {}
+
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const todayStr = `${yyyy}-${mm}-${dd}`;
+      lastKnownToday = todayStr;
+      const isOnlineMode = isGAS || hasRemoteAPI() || location.protocol === 'https:';
+      document.getElementById('dateInput').value = isOnlineMode ? todayStr : '2027-01-20';
+      updateDateLabel();
+      state.currentMonth = isOnlineMode ? `${yyyy}-${mm}` : '2027-01';
+      state.fixedItems = loadLocal(FIXED_KEY, DEFAULT_FIXED_ITEMS);
+      state.goals = loadLocal(GOAL_KEY, DEFAULT_GOALS);
+      updateSyncBadge();
+
+      if (isGAS || hasRemoteAPI()) {
+        state.records = loadLocal(STORAGE_KEY, []);
+        renderAll();
+        fetchFromGAS(false);
+      } else {
+        state.records = loadLocal(STORAGE_KEY, DEFAULT_SAMPLE_RECORDS);
+        renderAll();
+        // On GitHub Pages before first setup, open sync modal automatically once
+        if (location.protocol === 'https:' && location.hostname.includes('github.io')) {
+          openSyncModal();
+        }
+      }
+
+      // Register Service Worker for PWA installability
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    }
+
+    function shiftMonth(delta) {
+      const [y, m] = state.currentMonth.split('-').map(Number);
+      const d = new Date(y, m - 1 + delta, 1);
+      state.currentMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      state.selectedDay = null;
+      renderAll();
+    }
+
+    // Safe Calculator Logic
+    function applyOp(a, op, b) {
+      if (op === '+') return a + b;
+      if (op === '-') return Math.max(0, a - b);
+      if (op === '*') return a * b;
+      if (op === '/') return b === 0 ? a : Math.round(a / b);
+      return b;
+    }
+
+    function opSymbol(op) {
+      if (op === '*') return '×';
+      if (op === '/') return '÷';
+      if (op === '-') return '−';
+      return op || '';
+    }
+
+    function handleKey(key) {
+      if (key === 'C') {
+        state.amountStr = '0';
+        state.calcAcc = null;
+        state.calcOp = null;
+        state.calcWaitingNext = false;
+      } else if (key === 'BS') {
+        if (state.calcWaitingNext) {
+          state.calcOp = null;
+          state.calcAcc = null;
+          state.calcWaitingNext = false;
+        } else {
+          state.amountStr = state.amountStr.length > 1 ? state.amountStr.slice(0, -1) : '0';
+        }
+      } else {
+        if (state.calcWaitingNext) {
+          state.amountStr = (key === '0' || key === '00' || key === '000') ? '0' : key;
+          state.calcWaitingNext = false;
+        } else if (state.amountStr === '0') {
+          state.amountStr = (key === '0' || key === '00' || key === '000') ? '0' : key;
+        } else if ((state.amountStr + key).length <= 8) {
+          state.amountStr += key;
+        }
+      }
+      renderMemoSuggestions();
+      renderAmount();
+    }
+
+    function handleOp(op) {
+      const cur = parseInt(state.amountStr, 10) || 0;
+      if (op === '=') {
+        if (state.calcAcc !== null && state.calcOp) {
+          const res = Math.max(0, Math.round(applyOp(state.calcAcc, state.calcOp, cur)));
+          state.amountStr = String(res);
+          state.calcAcc = null;
+          state.calcOp = null;
+          state.calcWaitingNext = false;
+        }
+        renderAmount();
+        return;
+      }
+      if (state.calcAcc !== null && state.calcOp && !state.calcWaitingNext) {
+        const res = Math.max(0, Math.round(applyOp(state.calcAcc, state.calcOp, cur)));
+        state.calcAcc = res;
+        state.amountStr = String(res);
+      } else {
+        state.calcAcc = cur;
+      }
+      state.calcOp = op;
+      state.calcWaitingNext = true;
+      renderAmount();
+    }
+
+    function renderAmount() {
+      const amount = parseInt(state.amountStr, 10) || 0;
+      document.getElementById('amountDisplay').textContent = formatYen(amount);
+      const exprEl = document.getElementById('exprPreview');
+      if (state.calcAcc !== null && state.calcOp) {
+        exprEl.textContent = `${state.calcAcc.toLocaleString('ja-JP')} ${opSymbol(state.calcOp)} ${state.calcWaitingNext ? '' : amount.toLocaleString('ja-JP')}`;
+      } else {
+        exprEl.textContent = '';
+      }
+    }
+
+    function renderCategories() {
+      const grid = document.getElementById('categoryGrid');
+      const list = state.type === '支出' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+      if (!list.some(c => c.name === state.category)) {
+        state.category = list[0].name;
+      }
+
+      grid.innerHTML = list.map(c => {
+        const active = c.name === state.category;
+        const wrapStyle = active ? `background-color:${c.bg};` : `background-color:transparent;`;
+        const iconStyle = active
+          ? `background-color:${c.color}; color:#ffffff;`
+          : `background-color:${c.bg}; color:${c.color};`;
+        const labelCls = active ? 'text-[#2c2a28]' : 'text-[#5c5852]';
+        return `
+          <button type="button" data-cat="${c.name}" style="${wrapStyle}" class="cat-btn flex flex-col items-center justify-center py-1.5 px-1 rounded-2xl">
+            <span style="${iconStyle}" class="w-10 h-10 rounded-full flex items-center justify-center mb-1">
+              ${svgIcon(c.icon, 'w-5 h-5')}
+            </span>
+            <span class="text-[11px] font-bold ${labelCls} truncate w-full text-center">${c.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      const meta = getCatMeta(state.type, state.category);
+      const badge = document.getElementById('selectedCatBadge');
+      badge.style.backgroundColor = meta.bg;
+      badge.style.color = meta.color;
+      badge.innerHTML = svgIcon(meta.icon, 'w-4 h-4');
+      document.getElementById('selectedCatName').textContent = meta.name;
+
+      const submitBtn = document.getElementById('submitBtn');
+      if (state.type === '収入') {
+        submitBtn.className = 'row-span-2 bg-[#16a374] hover:bg-[#128a62] active:opacity-90 text-white font-bold text-sm flex flex-col items-center justify-center gap-0.5 transition';
+      } else {
+        submitBtn.className = 'row-span-2 bg-[#ff6b4a] hover:bg-[#f25a38] active:opacity-90 text-white font-bold text-sm flex flex-col items-center justify-center gap-0.5 transition';
+      }
+      renderAmount();
+    }
+
+    function getMonthRecords() {
+      return state.records.filter(r => (r.date || '').startsWith(state.currentMonth));
+    }
+
+    function renderReport() {
+      const monthRecs = getMonthRecords();
+      const expenses = monthRecs.filter(r => r.type === '支出');
+      const incomes = monthRecs.filter(r => r.type === '収入');
+
+      const totalExp = expenses.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const totalInc = incomes.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const stockLoss = expenses.filter(r => r.category === '株負け').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const exStock = totalExp - stockLoss;
+      const balance = totalInc - totalExp;
+
+      // Daily living spending (excluding stock loss, idol/live/trip/job hunting)
+      const dailyExp = expenses.filter(r => !NON_DAILY_CATS.includes(r.category)).reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const dailyBudget = Math.max(1, Number(state.goals.dailyBudget) || 25000);
+      const dailyPct = Math.min(100, Math.round((dailyExp / dailyBudget) * 100));
+      document.getElementById('dailyBudgetText').textContent = `${formatYen(dailyExp)} / ${formatYen(dailyBudget)}`;
+      const dailyBar = document.getElementById('dailyBudgetBar');
+      dailyBar.style.width = `${dailyPct}%`;
+      dailyBar.style.backgroundColor = dailyExp > dailyBudget ? '#ff6b4a' : '#3b82f6';
+      const dailyRem = dailyBudget - dailyExp;
+      document.getElementById('dailyBudgetSub').textContent = dailyRem >= 0
+        ? `残り ${formatYen(dailyRem)}（${dailyPct}%使用）`
+        : `${formatYen(Math.abs(dailyRem))} オーバー`;
+
+      // Expedition / Savings goal gauge
+      const saveTarget = Math.max(1, Number(state.goals.saveGoalAmount) || 80000);
+      const saveCurrent = Math.max(0, balance);
+      const savePct = Math.min(100, Math.round((saveCurrent / saveTarget) * 100));
+      document.getElementById('saveGoalTitle').textContent = state.goals.saveGoalName || '遠征・貯金目標';
+      document.getElementById('saveGoalText').textContent = `${formatYen(saveCurrent)} / ${formatYen(saveTarget)}`;
+      document.getElementById('saveGoalBar').style.width = `${savePct}%`;
+      const saveRem = Math.max(0, saveTarget - saveCurrent);
+      const shiftsNeeded = saveRem > 0 ? Math.ceil(saveRem / HOTEL_SHIFT_PAY) : 0;
+      document.getElementById('saveGoalSub').textContent = saveRem === 0
+        ? '目標達成！'
+        : `あと ${formatYen(saveRem)}（ホテル日勤 約${shiftsNeeded}回分）`;
+
+      document.getElementById('kpiExpense').textContent = formatYen(totalExp);
+      document.getElementById('kpiIncome').textContent = formatYen(totalInc);
+      const balEl = document.getElementById('kpiBalance');
+      balEl.textContent = (balance >= 0 ? '+' : '') + formatYen(balance);
+      balEl.className = `num-font text-base font-bold mt-0.5 ${balance >= 0 ? 'text-[#16a374]' : 'text-[#ff6b4a]'}`;
+      document.getElementById('kpiExStock').textContent = formatYen(exStock);
+
+      const catMap = {};
+      expenses.forEach(r => {
+        if (!catMap[r.category]) catMap[r.category] = { name: r.category, total: 0, count: 0 };
+        catMap[r.category].total += Number(r.amount) || 0;
+        catMap[r.category].count += 1;
+      });
+      const catSorted = Object.values(catMap).sort((a, b) => b.total - a.total);
+
+      const emptyNote = document.getElementById('chartEmptyNote');
+      const canvas = document.getElementById('expenseChart');
+      if (state.chartInstance) {
+        state.chartInstance.destroy();
+        state.chartInstance = null;
+      }
+      if (catSorted.length === 0) {
+        emptyNote.classList.remove('hidden');
+      } else {
+        emptyNote.classList.add('hidden');
+        const topCats = catSorted.slice(0, 8);
+        state.chartInstance = new Chart(canvas.getContext('2d'), {
+          type: 'doughnut',
+          data: {
+            labels: topCats.map(c => c.name),
+            datasets: [{
+              data: topCats.map(c => c.total),
+              backgroundColor: topCats.map(c => getCatMeta('支出', c.name).color),
+              borderColor: '#ffffff',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '62%',
+            plugins: {
+              legend: {
+                position: 'right',
+                labels: { color: '#5c5852', font: { size: 11, family: 'M PLUS Rounded 1c' }, boxWidth: 11, padding: 10 }
+              }
+            }
+          }
+        });
+      }
+
+      const rankEl = document.getElementById('categoryRankingList');
+      if (catSorted.length === 0) {
+        rankEl.innerHTML = '<div class="text-xs text-[#a39e95] text-center py-4">この月の支出はまだありません</div>';
+      } else {
+        rankEl.innerHTML = catSorted.map((c, idx) => {
+          const pct = totalExp > 0 ? ((c.total / totalExp) * 100).toFixed(1) : '0.0';
+          const meta = getCatMeta('支出', c.name);
+          return `
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center gap-2">
+                  <span style="background-color:${meta.bg}; color:${meta.color};" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0">
+                    ${svgIcon(meta.icon, 'w-3.5 h-3.5')}
+                  </span>
+                  <span class="font-bold text-[#2c2a28]">${idx + 1}. ${c.name}</span>
+                  <span class="text-[#a39e95]">${c.count}件</span>
+                </div>
+                <div class="text-right">
+                  <span class="num-font font-bold text-[#2c2a28]">${formatYen(c.total)}</span>
+                  <span class="num-font text-[#8a857d] ml-1">${pct}%</span>
+                </div>
+              </div>
+              <div class="w-full h-1.5 bg-[#f2f0eb] rounded-full overflow-hidden">
+                <div class="h-full rounded-full" style="width:${pct}%; background-color:${meta.color}"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const top10 = expenses.slice().sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0)).slice(0, 10);
+      const top10El = document.getElementById('top10List');
+      if (top10.length === 0) {
+        top10El.innerHTML = '<div class="text-xs text-[#a39e95] text-center py-4">支出データがありません</div>';
+      } else {
+        top10El.innerHTML = top10.map((r, i) => {
+          const meta = getCatMeta('支出', r.category);
+          return `
+            <div class="flex items-center justify-between py-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="num-font w-5 text-center text-xs font-bold text-[#a39e95] shrink-0">${i + 1}</span>
+                <span style="background-color:${meta.bg}; color:${meta.color};" class="w-8 h-8 rounded-full flex items-center justify-center shrink-0">
+                  ${svgIcon(meta.icon, 'w-4 h-4')}
+                </span>
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-[#2c2a28] truncate">${escapeHtml(r.memo || r.category)}</div>
+                  <div class="text-[11px] text-[#8a857d]">${formatJapaneseDate(r.date)} · ${escapeHtml(r.category)}</div>
+                </div>
+              </div>
+              <div class="num-font text-sm font-bold text-[#ff6b4a] shrink-0 ml-2">-${formatYen(r.amount)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+      renderTrendChart();
+    }
+
+    function renderTrendChart() {
+      const canvas = document.getElementById('trendChart');
+      if (!canvas) return;
+      if (state.trendChartInstance) {
+        state.trendChartInstance.destroy();
+        state.trendChartInstance = null;
+      }
+      const [cy, cm] = state.currentMonth.split('-').map(Number);
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const dt = new Date(cy, cm - 1 - i, 1);
+        const ym = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+        months.push({ ym, label: `${dt.getMonth() + 1}月`, exp: 0, inc: 0 });
+      }
+      const map = Object.fromEntries(months.map(m => [m.ym, m]));
+      state.records.forEach(r => {
+        const ym = (r.date || '').slice(0, 7);
+        const bucket = map[ym];
+        if (!bucket) return;
+        const amt = Number(r.amount) || 0;
+        if (r.type === '収入') bucket.inc += amt;
+        else if (!state.trendExcludeStock || r.category !== '株負け') bucket.exp += amt;
+      });
+      state.trendChartInstance = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.label),
+          datasets: [
+            { label: '収入', data: months.map(m => m.inc), backgroundColor: '#16a374', borderRadius: 4, barPercentage: 0.72 },
+            { label: state.trendExcludeStock ? '支出(株負け抜)' : '支出(全)', data: months.map(m => m.exp), backgroundColor: '#ff6b4a', borderRadius: 4, barPercentage: 0.72 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#5c5852', font: { size: 10, family: 'M PLUS Rounded 1c' }, boxWidth: 10, padding: 8 } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#78736b', font: { size: 10 } } },
+            y: {
+              grid: { color: '#f3f1ec' },
+              ticks: { color: '#9c968d', font: { size: 10 }, callback: v => v >= 10000 ? (v / 10000) + '万' : v }
+            }
+          }
+        }
+      });
+    }
+
+    function renderCalendar() {
+      const [y, m] = state.currentMonth.split('-').map(Number);
+      const firstDow = new Date(y, m - 1, 1).getDay();
+      const daysInMonth = new Date(y, m, 0).getDate();
+      const monthRecs = getMonthRecords();
+
+      const byDay = {};
+      monthRecs.forEach(r => {
+        const dStr = r.date;
+        if (!byDay[dStr]) byDay[dStr] = { exp: 0, inc: 0 };
+        if (r.type === '支出') byDay[dStr].exp += Number(r.amount) || 0;
+        else byDay[dStr].inc += Number(r.amount) || 0;
+      });
+
+      let html = '';
+      for (let i = 0; i < firstDow; i++) {
+        html += `<div class="h-12"></div>`;
+      }
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const info = byDay[iso];
+        const selected = state.selectedDay === iso;
+        const dow = (firstDow + d - 1) % 7;
+        const dayColor = selected ? 'text-white' : (dow === 0 ? 'text-[#ff6b4a]' : (dow === 6 ? 'text-[#3b82f6]' : 'text-[#2c2a28]'));
+        const bgCls = selected ? 'bg-[#2c2a28]' : 'hover:bg-[#f4f2ed]';
+        html += `
+          <button type="button" data-calday="${iso}" class="h-12 rounded-xl flex flex-col items-center justify-start pt-1 px-0.5 transition ${bgCls}">
+            <span class="num-font text-[11px] font-bold leading-none ${dayColor}">${d}</span>
+            <div class="mt-0.5 flex flex-col items-center leading-none gap-0.5 w-full overflow-hidden">
+              ${info && info.exp > 0 ? `<span class="num-font text-[9px] font-bold truncate ${selected ? 'text-[#ff9c87]' : 'text-[#ff6b4a]'}">-${formatShortYen(info.exp)}</span>` : ''}
+              ${info && info.inc > 0 ? `<span class="num-font text-[9px] font-bold truncate ${selected ? 'text-[#6ee7b7]' : 'text-[#16a374]'}">+${formatShortYen(info.inc)}</span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+      document.getElementById('calendarGrid').innerHTML = html;
+    }
+
+    function renderHistory() {
+      const q = (state.searchQuery || '').trim().toLowerCase();
+      const isSearching = q.length > 0;
+      const isCal = state.historyMode === 'calendar' && !isSearching;
+      document.getElementById('calendarWrap').classList.toggle('hidden', !isCal);
+      document.getElementById('calendarDayHeader').classList.toggle('hidden', !isCal);
+      const filterRow = document.getElementById('listFilterRow');
+      filterRow.classList.toggle('hidden', isCal || isSearching);
+      filterRow.classList.toggle('flex', !isCal && !isSearching);
+
+      const summaryBar = document.getElementById('searchSummaryBar');
+      let list;
+      if (isSearching) {
+        list = state.records
+          .filter(r => ((r.memo || '') + ' ' + (r.category || '') + ' ' + (r.date || '')).toLowerCase().includes(q))
+          .slice()
+          .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const expSum = list.filter(r => r.type === '支出').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        const incSum = list.filter(r => r.type === '収入').reduce((s, r) => s + (Number(r.amount) || 0), 0);
+        document.getElementById('searchSummaryCount').textContent = `全期間ヒット: ${list.length}件`;
+        document.getElementById('searchSummaryTotal').textContent =
+          expSum && incSum ? `支出 ${formatYen(expSum)} / 収入 ${formatYen(incSum)}`
+          : incSum ? `収入 ${formatYen(incSum)}`
+          : `支出 ${formatYen(expSum)}`;
+        summaryBar.classList.remove('hidden');
+      } else {
+        summaryBar.classList.add('hidden');
+        list = getMonthRecords().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        if (isCal) {
+          renderCalendar();
+          if (state.selectedDay) {
+            list = list.filter(r => r.date === state.selectedDay);
+            document.getElementById('selectedDayTitle').textContent = `${formatJapaneseDate(state.selectedDay)} の記録（タップで編集）`;
+            document.getElementById('clearDayFilterBtn').classList.remove('hidden');
+          } else {
+            document.getElementById('selectedDayTitle').textContent = `${formatJapaneseMonth(state.currentMonth)} の全記録（タップで編集）`;
+            document.getElementById('clearDayFilterBtn').classList.add('hidden');
+          }
+        } else if (state.historyFilter !== 'all') {
+          list = list.filter(r => r.type === state.historyFilter);
+        }
+      }
+
+      const el = document.getElementById('historyList');
+      if (list.length === 0) {
+        el.innerHTML = '<div class="text-xs text-[#a39e95] text-center py-8">該当する記録がありません</div>';
+        return;
+      }
+      el.innerHTML = list.map(r => {
+        const isExp = r.type === '支出';
+        const meta = getCatMeta(r.type, r.category);
+        return `
+          <button type="button" data-edit="${r.id}" class="w-full text-left flex items-center justify-between px-3.5 py-3 hover:bg-[#faf9f6] transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span style="background-color:${meta.bg}; color:${meta.color};" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                ${svgIcon(meta.icon, 'w-4 h-4')}
+              </span>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-[#2c2a28] truncate">${escapeHtml(r.category)}${r.memo ? ` · ${escapeHtml(r.memo)}` : ''}</div>
+                <div class="text-[11px] text-[#8a857d]">${isSearching ? escapeHtml(r.date) : formatJapaneseDate(r.date)}${String(r.id).startsWith('offline_') ? ' · <span class="text-[#ff6b4a] font-bold">未送信</span>' : ''}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 ml-2">
+              <span class="num-font text-sm font-bold ${isExp ? 'text-[#ff6b4a]' : 'text-[#16a374]'}">${isExp ? '-' : '+'}${formatYen(r.amount)}</span>
+              <svg class="w-3.5 h-3.5 text-[#c7c2b8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      document.getElementById('currentMonthLabel').textContent = formatJapaneseMonth(state.currentMonth);
+      const mj = document.getElementById('monthJumpInput');
+      if (mj) mj.value = state.currentMonth;
+      renderCategories();
+      if (state.activeTab === 'report') renderReport();
+      if (state.activeTab === 'history') renderHistory();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const isInput = tab === 'input';
+      const headerInput = document.getElementById('header-input');
+      headerInput.classList.toggle('hidden', !isInput);
+      headerInput.classList.toggle('flex', isInput);
+
+      const monthHeader = document.getElementById('header-month');
+      monthHeader.classList.toggle('hidden', isInput);
+      monthHeader.classList.toggle('flex', !isInput);
+
+      ['input', 'report', 'history'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-[#ff6b4a]', active);
+        btn.classList.toggle('text-[#a39e95]', !active);
+      });
+      if (tab === 'report') renderReport();
+      if (tab === 'history') renderHistory();
+    }
+
+    function submitRecord() {
+      if (state.calcAcc !== null && state.calcOp && !state.calcWaitingNext) {
+        handleOp('=');
+      }
+      const amount = parseInt(state.amountStr, 10) || 0;
+      if (amount <= 0) {
+        showToast('金額を入力してください');
+        return;
+      }
+      const dateVal = document.getElementById('dateInput').value || '2027-01-01';
+      const memoVal = document.getElementById('memoInput').value.trim();
+
+      const rec = {
+        id: 'id_' + Date.now(),
+        date: dateVal,
+        type: state.type,
+        category: state.category,
+        amount: amount,
+        split: 'なし',
+        actual: amount,
+        memo: memoVal
+      };
+
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+
+      if (isGAS) {
+        setLoading(true, '保存中...');
+        google.script.run
+          .withSuccessHandler(saved => {
+            rec.id = String(saved.id);
+            state.records.push(rec);
+            state.currentMonth = dateVal.slice(0, 7);
+            state.amountStr = '0';
+            state.calcAcc = null;
+            state.calcOp = null;
+            state.calcWaitingNext = false;
+            document.getElementById('memoInput').value = '';
+            btn.disabled = false;
+            setLoading(false);
+            renderAll();
+            showToast('保存しました');
+          })
+          .withFailureHandler(() => {
+            btn.disabled = false;
+            setLoading(false);
+            showToast('保存に失敗しました');
+          })
+          .addRecord(rec);
+      } else if (hasRemoteAPI()) {
+        setLoading(true, '保存中...');
+        apiPost('addRecord', rec)
+          .then(res => {
+            rec.id = String((res.data && res.data.id) || rec.id);
+            state.records.push(rec);
+            saveLocal(STORAGE_KEY, state.records);
+            state.currentMonth = dateVal.slice(0, 7);
+            state.amountStr = '0';
+            state.calcAcc = null;
+            state.calcOp = null;
+            state.calcWaitingNext = false;
+            document.getElementById('memoInput').value = '';
+            btn.disabled = false;
+            setLoading(false);
+            renderAll();
+            showToast('保存しました');
+          })
+          .catch(() => {
+            rec.id = 'offline_' + Date.now();
+            addToPendingQueue(rec);
+            state.records.push(rec);
+            saveLocal(STORAGE_KEY, state.records);
+            state.currentMonth = dateVal.slice(0, 7);
+            state.amountStr = '0';
+            state.calcAcc = null;
+            state.calcOp = null;
+            state.calcWaitingNext = false;
+            document.getElementById('memoInput').value = '';
+            btn.disabled = false;
+            setLoading(false);
+            renderAll();
+            showToast('オフライン保存しました（復帰時に自動送信）');
+          });
+      } else {
+        state.records.push(rec);
+        saveLocal(STORAGE_KEY, state.records);
+        state.currentMonth = dateVal.slice(0, 7);
+        state.amountStr = '0';
+        state.calcAcc = null;
+        state.calcOp = null;
+        state.calcWaitingNext = false;
+        document.getElementById('memoInput').value = '';
+        btn.disabled = false;
+        renderAll();
+        showToast('登録しました');
+      }
+    }
+
+    // Edit Modal Logic
+    function populateEditCategories(type, selectedName) {
+      const list = type === '支出' ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
+      const sel = document.getElementById('editCategory');
+      sel.innerHTML = list.map(c => `<option value="${c.name}" ${c.name === selectedName ? 'selected' : ''}>${c.name}</option>`).join('');
+    }
+
+    function setEditTypeUI(type) {
+      state.editType = type;
+      document.getElementById('editTypeExp').className = type === '支出'
+        ? 'py-1 rounded-full text-xs font-bold bg-[#ff6b4a] text-white'
+        : 'py-1 rounded-full text-xs font-bold text-[#78736b]';
+      document.getElementById('editTypeInc').className = type === '収入'
+        ? 'py-1 rounded-full text-xs font-bold bg-[#16a374] text-white'
+        : 'py-1 rounded-full text-xs font-bold text-[#78736b]';
+    }
+
+    function openEditModal(id) {
+      const rec = state.records.find(r => String(r.id) === String(id));
+      if (!rec) return;
+      state.editingId = rec.id;
+      setEditTypeUI(rec.type);
+      populateEditCategories(rec.type, rec.category);
+      document.getElementById('editAmount').value = rec.amount;
+      document.getElementById('editDate').value = rec.date;
+      document.getElementById('editMemo').value = rec.memo || '';
+      const modal = document.getElementById('editModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      state.editingId = null;
+      const modal = document.getElementById('editModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveEdit() {
+      const id = state.editingId;
+      if (!id) return;
+      const amt = parseInt(document.getElementById('editAmount').value, 10) || 0;
+      if (amt <= 0) {
+        showToast('金額を入力してください');
+        return;
+      }
+      const updated = {
+        id: String(id),
+        date: document.getElementById('editDate').value || '2027-01-01',
+        type: state.editType,
+        category: document.getElementById('editCategory').value,
+        amount: amt,
+        split: 'なし',
+        actual: amt,
+        memo: document.getElementById('editMemo').value.trim()
+      };
+      closeEditModal();
+
+      if (isGAS) {
+        setLoading(true, '更新中...');
+        google.script.run
+          .withSuccessHandler(() => {
+            const idx = state.records.findIndex(r => String(r.id) === String(id));
+            if (idx >= 0) state.records[idx] = updated;
+            setLoading(false);
+            renderAll();
+            showToast('更新しました');
+          })
+          .withFailureHandler(() => {
+            setLoading(false);
+            showToast('更新に失敗しました');
+          })
+          .updateRecord(updated);
+      } else if (hasRemoteAPI()) {
+        setLoading(true, '更新中...');
+        apiPost('updateRecord', updated)
+          .then(() => {
+            const idx = state.records.findIndex(r => String(r.id) === String(id));
+            if (idx >= 0) state.records[idx] = updated;
+            saveLocal(STORAGE_KEY, state.records);
+            setLoading(false);
+            renderAll();
+            showToast('更新しました');
+          })
+          .catch(() => {
+            setLoading(false);
+            showToast('更新に失敗しました');
+          });
+      } else {
+        const idx = state.records.findIndex(r => String(r.id) === String(id));
+        if (idx >= 0) state.records[idx] = updated;
+        saveLocal(STORAGE_KEY, state.records);
+        renderAll();
+        showToast('更新しました');
+      }
+    }
+
+    function deleteFromEdit() {
+      const id = state.editingId;
+      if (!id) return;
+      closeEditModal();
+
+      if (isGAS) {
+        setLoading(true, '削除中...');
+        google.script.run
+          .withSuccessHandler(() => {
+            fetchFromGAS(false);
+            showToast('削除しました');
+          })
+          .withFailureHandler(() => {
+            setLoading(false);
+            showToast('削除に失敗しました');
+          })
+          .deleteRecord(id);
+      } else if (hasRemoteAPI()) {
+        setLoading(true, '削除中...');
+        apiPost('deleteRecord', { id: id })
+          .then(() => {
+            fetchFromGAS(false);
+            showToast('削除しました');
+          })
+          .catch(() => {
+            setLoading(false);
+            showToast('削除に失敗しました');
+          });
+      } else {
+        state.records = state.records.filter(r => String(r.id) !== String(id));
+        saveLocal(STORAGE_KEY, state.records);
+        renderAll();
+        showToast('削除しました');
+      }
+    }
+
+    // Fixed Subscriptions Modal
+    function renderFixedList() {
+      const el = document.getElementById('fixedList');
+      if (state.fixedItems.length === 0) {
+        el.innerHTML = '<div class="text-xs text-[#a39e95] text-center py-4">固定費が登録されていません</div>';
+        return;
+      }
+      el.innerHTML = state.fixedItems.map(item => `
+        <div class="flex items-center justify-between py-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-[#2c2a28] truncate">${escapeHtml(item.name)}</div>
+            <div class="text-[11px] text-[#8a857d]">${escapeHtml(item.category)}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="num-font text-xs font-bold text-[#2c2a28]">${formatYen(item.amount)}</span>
+            <button type="button" data-delfixed="${item.id}" class="w-6 h-6 rounded-full bg-[#f4f2ed] text-[#8a857d] hover:text-[#ff6b4a] text-[10px] font-bold">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openFixedModal() {
+      renderFixedList();
+      const modal = document.getElementById('fixedModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeFixedModal() {
+      const modal = document.getElementById('fixedModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function applyFixedAll() {
+      if (state.fixedItems.length === 0) return;
+      const dateVal = document.getElementById('dateInput').value || `${state.currentMonth}-01`;
+      const recs = state.fixedItems.map((it, idx) => ({
+        id: 'fix_' + Date.now() + '_' + idx,
+        date: dateVal,
+        type: '支出',
+        category: it.category || 'サブスク',
+        amount: Number(it.amount) || 0,
+        split: 'なし',
+        actual: Number(it.amount) || 0,
+        memo: it.name
+      }));
+      closeFixedModal();
+
+      if (isGAS) {
+        setLoading(true, '固定費を登録中...');
+        google.script.run
+          .withSuccessHandler(() => {
+            fetchFromGAS(false);
+            showToast(`固定費${recs.length}件を登録しました`);
+          })
+          .withFailureHandler(() => {
+            setLoading(false);
+            showToast('登録に失敗しました');
+          })
+          .addBatchRecords(recs);
+      } else if (hasRemoteAPI()) {
+        setLoading(true, '固定費を登録中...');
+        apiPost('addBatchRecords', recs)
+          .then(() => {
+            fetchFromGAS(false);
+            showToast(`固定費${recs.length}件を登録しました`);
+          })
+          .catch(() => {
+            setLoading(false);
+            showToast('登録に失敗しました');
+          });
+      } else {
+        state.records.push(...recs);
+        saveLocal(STORAGE_KEY, state.records);
+        state.currentMonth = dateVal.slice(0, 7);
+        renderAll();
+        showToast(`固定費${recs.length}件を登録しました`);
+      }
+    }
+
+    // Goal Modal
+    function openGoalModal() {
+      document.getElementById('goalDailyInput').value = state.goals.dailyBudget;
+      document.getElementById('goalNameInput').value = state.goals.saveGoalName;
+      document.getElementById('goalSaveInput').value = state.goals.saveGoalAmount;
+      const modal = document.getElementById('goalModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGoalModal() {
+      const modal = document.getElementById('goalModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveGoals() {
+      const dailyBudget = parseInt(document.getElementById('goalDailyInput').value, 10) || 25000;
+      const saveGoalName = document.getElementById('goalNameInput').value.trim() || '遠征・貯金目標';
+      const saveGoalAmount = parseInt(document.getElementById('goalSaveInput').value, 10) || 80000;
+      state.goals = { dailyBudget, saveGoalName, saveGoalAmount };
+      saveLocal(GOAL_KEY, state.goals);
+      closeGoalModal();
+      renderReport();
+
+      if (isGAS && google.script.run.saveGoals) {
+        google.script.run.saveGoals(state.goals);
+      } else if (hasRemoteAPI()) {
+        apiPost('saveGoals', state.goals).catch(() => {});
+      }
+      showToast('目標を更新しました');
+    }
+
+    function exportCsv() {
+      const q = (state.searchQuery || '').trim().toLowerCase();
+      const target = q
+        ? state.records.filter(r => ((r.memo || '') + ' ' + (r.category || '') + ' ' + (r.date || '')).toLowerCase().includes(q))
+        : state.records;
+      const header = ['日付', '年月', '区分', 'カテゴリ', '金額', 'メモ'];
+      const rows = target.map(r => [
+        r.date,
+        (r.date || '').slice(0, 7),
+        r.type,
+        r.category,
+        r.amount,
+        `"${(r.memo || '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`
+      ]);
+      const csv = '\uFEFF' + [header.join(','), ...rows.map(r => r.join(','))].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const ymd = getTodayStr().replace(/-/g, '');
+      a.download = q ? `my_kakeibo_search_${ymd}.csv` : `my_kakeibo_all_${ymd}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSVをダウンロードしました');
+    }
+
+    // Event Listeners
+    document.getElementById('typeExpenseBtn').addEventListener('click', () => {
+      state.type = '支出';
+      document.getElementById('typeExpenseBtn').className = 'py-1.5 rounded-full text-sm font-bold bg-[#ff6b4a] text-white shadow-sm transition';
+      document.getElementById('typeIncomeBtn').className = 'py-1.5 rounded-full text-sm font-bold text-[#78736b] hover:text-[#2c2a28] transition';
+      renderCategories();
+    });
+
+    document.getElementById('typeIncomeBtn').addEventListener('click', () => {
+      state.type = '収入';
+      document.getElementById('typeIncomeBtn').className = 'py-1.5 rounded-full text-sm font-bold bg-[#16a374] text-white shadow-sm transition';
+      document.getElementById('typeExpenseBtn').className = 'py-1.5 rounded-full text-sm font-bold text-[#78736b] hover:text-[#2c2a28] transition';
+      renderCategories();
+    });
+
+    document.getElementById('categoryGrid').addEventListener('click', e => {
+      const btn = e.target.closest('[data-cat]');
+      if (!btn) return;
+      state.category = btn.dataset.cat;
+      renderCategories();
+    });
+
+    document.getElementById('dateInput').addEventListener('change', updateDateLabel);
+
+    document.querySelectorAll('[data-key]').forEach(btn => {
+      btn.addEventListener('click', () => handleKey(btn.dataset.key));
+    });
+    document.querySelectorAll('[data-op]').forEach(btn => {
+      btn.addEventListener('click', () => handleOp(btn.dataset.op));
+    });
+
+    document.getElementById('submitBtn').addEventListener('click', submitRecord);
+    document.getElementById('monthPrevBtn').addEventListener('click', () => shiftMonth(-1));
+    document.getElementById('monthNextBtn').addEventListener('click', () => shiftMonth(1));
+    document.getElementById('reloadBtn').addEventListener('click', () => fetchFromGAS(true));
+    document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll('.hmode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.historyMode = btn.dataset.hmode;
+        document.querySelectorAll('.hmode-btn').forEach(b => {
+          const active = b.dataset.hmode === state.historyMode;
+          b.className = active
+            ? 'hmode-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-[#2c2a28] shadow-sm'
+            : 'hmode-btn px-3 py-1 rounded-full text-xs font-bold text-[#78736b]';
+        });
+        renderHistory();
+      });
+    });
+
+    document.getElementById('calendarGrid').addEventListener('click', e => {
+      const btn = e.target.closest('[data-calday]');
+      if (!btn) return;
+      state.selectedDay = state.selectedDay === btn.dataset.calday ? null : btn.dataset.calday;
+      renderHistory();
+    });
+
+    document.getElementById('clearDayFilterBtn').addEventListener('click', () => {
+      state.selectedDay = null;
+      renderHistory();
+    });
+
+    document.querySelectorAll('.hist-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.historyFilter = btn.dataset.filter;
+        document.querySelectorAll('.hist-filter-btn').forEach(b => {
+          const active = b.dataset.filter === state.historyFilter;
+          b.className = active
+            ? 'hist-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-[#2c2a28] text-white'
+            : 'hist-filter-btn px-3 py-1 rounded-full text-xs font-bold bg-white text-[#78736b]';
+        });
+        renderHistory();
+      });
+    });
+
+    document.getElementById('historyList').addEventListener('click', e => {
+      const btn = e.target.closest('[data-edit]');
+      if (!btn) return;
+      openEditModal(btn.dataset.edit);
+    });
+
+    document.getElementById('closeEditBtn').addEventListener('click', closeEditModal);
+    document.getElementById('editTypeExp').addEventListener('click', () => {
+      setEditTypeUI('支出');
+      populateEditCategories('支出', EXPENSE_CATEGORIES[0].name);
+    });
+    document.getElementById('editTypeInc').addEventListener('click', () => {
+      setEditTypeUI('収入');
+      populateEditCategories('収入', INCOME_CATEGORIES[0].name);
+    });
+    document.getElementById('editSaveBtn').addEventListener('click', saveEdit);
+    document.getElementById('editDeleteBtn').addEventListener('click', deleteFromEdit);
+
+    document.getElementById('openFixedBtn').addEventListener('click', openFixedModal);
+    document.getElementById('closeFixedBtn').addEventListener('click', closeFixedModal);
+    document.getElementById('fixedList').addEventListener('click', e => {
+      const btn = e.target.closest('[data-delfixed]');
+      if (!btn) return;
+      state.fixedItems = state.fixedItems.filter(it => it.id !== btn.dataset.delfixed);
+      saveLocal(FIXED_KEY, state.fixedItems);
+      renderFixedList();
+    });
+    document.getElementById('addFixedItemBtn').addEventListener('click', () => {
+      const name = document.getElementById('newFixedName').value.trim();
+      const amount = parseInt(document.getElementById('newFixedAmt').value, 10) || 0;
+      if (!name || amount <= 0) {
+        showToast('項目名と金額を入れてください');
+        return;
+      }
+      state.fixedItems.push({ id: 'f_' + Date.now(), name, category: 'サブスク', amount });
+      saveLocal(FIXED_KEY, state.fixedItems);
+      document.getElementById('newFixedName').value = '';
+      document.getElementById('newFixedAmt').value = '';
+      renderFixedList();
+    });
+    document.getElementById('applyFixedAllBtn').addEventListener('click', applyFixedAll);
+
+    document.getElementById('editGoalBtn').addEventListener('click', openGoalModal);
+    document.getElementById('closeGoalBtn').addEventListener('click', closeGoalModal);
+    document.getElementById('saveGoalBtn').addEventListener('click', saveGoals);
+    document.getElementById('openSyncBtn').addEventListener('click', openSyncModal);
+    document.getElementById('closeSyncBtn').addEventListener('click', closeSyncModal);
+    document.getElementById('saveSyncBtn').addEventListener('click', saveSyncConfig);
+    document.getElementById('copyShareLinkBtn').addEventListener('click', copyShareLink);
+
+    document.addEventListener('keydown', e => {
+      if (state.activeTab !== 'input') return;
+      if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return;
+      if (/^[0-9]$/.test(e.key)) handleKey(e.key);
+      else if (['+', '-', '*', '/'].includes(e.key)) handleOp(e.key);
+      else if (e.key === '=') handleOp('=');
+      else if (e.key === 'Backspace') handleKey('BS');
+      else if (e.key === 'Escape') handleKey('C');
+      else if (e.key === 'Enter') submitRecord();
+    });
+
+    const monthJumpEl = document.getElementById('monthJumpInput');
+    if (monthJumpEl) {
+      monthJumpEl.addEventListener('change', () => {
+        if (!monthJumpEl.value) return;
+        state.currentMonth = monthJumpEl.value;
+        state.selectedDay = null;
+        renderAll();
+      });
+    }
+
+    // Memo 1-tap suggestion click
+    document.getElementById('memoSuggestRow').addEventListener('click', e => {
+      const btn = e.target.closest('[data-msug]');
+      if (!btn) return;
+      document.getElementById('memoInput').value = btn.dataset.msug;
+      document.getElementById('memoInput').blur();
+    });
+
+    // Auto-collapse keypad while typing memo on Android soft keyboard
+    const memoInputEl = document.getElementById('memoInput');
+    const memoDoneBtn = document.getElementById('memoDoneBtn');
+    const keypadArea = document.getElementById('keypadArea');
+    memoInputEl.addEventListener('focus', () => {
+      keypadArea.classList.add('hidden');
+      memoDoneBtn.classList.remove('hidden');
+    });
+    memoInputEl.addEventListener('blur', () => {
+      setTimeout(() => {
+        keypadArea.classList.remove('hidden');
+        memoDoneBtn.classList.add('hidden');
+      }, 120);
+    });
+    memoDoneBtn.addEventListener('mousedown', e => {
+      e.preventDefault();
+      memoInputEl.blur();
+    });
+
+    // Trend chart stock-loss toggle
+    document.getElementById('trendExStockBtn').addEventListener('click', () => {
+      state.trendExcludeStock = true;
+      document.getElementById('trendExStockBtn').className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2c2a28] shadow-sm';
+      document.getElementById('trendAllBtn').className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold text-[#78736b]';
+      renderTrendChart();
+    });
+    document.getElementById('trendAllBtn').addEventListener('click', () => {
+      state.trendExcludeStock = false;
+      document.getElementById('trendAllBtn').className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-[#2c2a28] shadow-sm';
+      document.getElementById('trendExStockBtn').className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold text-[#78736b]';
+      renderTrendChart();
+    });
+
+    // Full-history keyword search
+    const histSearchEl = document.getElementById('historySearchInput');
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    histSearchEl.addEventListener('input', () => {
+      state.searchQuery = histSearchEl.value;
+      clearSearchBtn.classList.toggle('hidden', !state.searchQuery);
+      clearSearchBtn.classList.toggle('flex', Boolean(state.searchQuery));
+      renderHistory();
+    });
+    clearSearchBtn.addEventListener('click', () => {
+      histSearchEl.value = '';
+      state.searchQuery = '';
+      clearSearchBtn.classList.add('hidden');
+      clearSearchBtn.classList.remove('flex');
+      renderHistory();
+    });
+
+    let lastSyncTs = Date.now();
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        const nowToday = getTodayStr();
+        if (lastKnownToday && nowToday !== lastKnownToday) {
+          const dInput = document.getElementById('dateInput');
+          if (dInput && dInput.value === lastKnownToday) {
+            dInput.value = nowToday;
+            updateDateLabel();
+          }
+          if (state.currentMonth === lastKnownToday.slice(0, 7)) {
+            state.currentMonth = nowToday.slice(0, 7);
+          }
+          lastKnownToday = nowToday;
+        }
+        if (hasRemoteAPI() && getPendingQueue().length > 0) {
+          flushPendingQueue(true);
+        } else if ((isGAS || hasRemoteAPI()) && Date.now() - lastSyncTs > 30000) {
+          lastSyncTs = Date.now();
+          fetchFromGAS(false);
+        }
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (hasRemoteAPI() && getPendingQueue().length > 0) {
+        flushPendingQueue(true);
+      }
+    });
+
+    initData();
+    if (hasRemoteAPI() && getPendingQueue().length > 0) {
+      flushPendingQueue(true);
+    }
+  </script>
+</body>
+</html>
