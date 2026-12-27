@@ -713,7 +713,7 @@
       const q = getPendingQueue();
       if (!q.length) return;
       flushingQueue = true;
-      setLoading(true, `未送信 ${q.length}件を送信中...`);
+      if (showMsg) setLoading(true, `未送信 ${q.length}件を送信中...`);
       try {
         await apiPost('addBatchRecords', q);
         saveLocal(PENDING_QUEUE_KEY, []);
@@ -765,8 +765,8 @@
         badge.textContent = `未送信 ${pending}件あり（電波復帰で自動同期）`;
         badge.className = 'text-[11px] font-bold text-[#ff6b4a]';
       } else if (isGAS || hasRemoteAPI()) {
-        badge.textContent = 'Googleスプレッドシートと自動同期中';
-        badge.className = 'text-[11px] font-bold text-[#16a374]';
+        badge.textContent = '連携済み';
+        badge.className = 'text-[11px] font-medium text-[#a39e95]';
       } else {
         badge.textContent = '未連携（ローカル保存モード）';
         badge.className = 'text-[11px] font-medium text-[#9c968d]';
@@ -775,7 +775,7 @@
 
     function fetchFromGAS(showMsg) {
       if (isGAS) {
-        setLoading(true, '読み込み中...');
+        if (showMsg) setLoading(true, '読み込み中...');
         google.script.run
           .withSuccessHandler(rows => {
             state.records = Array.isArray(rows) ? rows.map(r => ({
@@ -811,7 +811,7 @@
       }
 
       if (hasRemoteAPI()) {
-        setLoading(true, '同期中...');
+        if (showMsg) setLoading(true, '同期中...');
         apiGet('init')
           .then(res => {
             const rows = res.records || [];
