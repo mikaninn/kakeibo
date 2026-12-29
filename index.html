@@ -566,7 +566,7 @@
     async function apiPost(action, payload) {
       const cfg = getApiCfg();
       const res = await fetch(cfg.url, {
-        method: 'POST',
+        method: 'POST', keepalive: true,
         redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ key: cfg.key || '', action, payload })
@@ -1431,7 +1431,7 @@
       btn.disabled = true;
 
       if (isGAS) {
-        setLoading(true, '保存中...');
+        
         google.script.run
           .withSuccessHandler(saved => {
             rec.id = String(saved.id);
@@ -1454,39 +1454,27 @@
           })
           .addRecord(rec);
       } else if (hasRemoteAPI()) {
-        setLoading(true, '保存中...');
-        apiPost('addRecord', rec)
-          .then(res => {
-            rec.id = String((res.data && res.data.id) || rec.id);
-            state.records.push(rec);
+        state.records.push(rec);
+      saveLocal(STORAGE_KEY, state.records);
+      state.currentMonth = dateVal.slice(0, 7);
+      state.amountStr = '0';
+      state.calcAcc = null;
+      state.calcOp = null;
+      state.calcWaitingNext = false;
+      document.getElementById('memoInput').value = '';
+      btn.disabled = false;
+      renderAll();
+      showToast('保存しました');
+      apiPost('addRecord', rec)
+        .then(res => {
+          if (res && res.data && res.data.id && String(res.data.id) !== rec.id) {
+            rec.id = String(res.data.id);
             saveLocal(STORAGE_KEY, state.records);
-            state.currentMonth = dateVal.slice(0, 7);
-            state.amountStr = '0';
-            state.calcAcc = null;
-            state.calcOp = null;
-            state.calcWaitingNext = false;
-            document.getElementById('memoInput').value = '';
-            btn.disabled = false;
-            setLoading(false);
-            renderAll();
-            showToast('保存しました');
-          })
-          .catch(() => {
-            rec.id = 'offline_' + Date.now();
-            addToPendingQueue(rec);
-            state.records.push(rec);
-            saveLocal(STORAGE_KEY, state.records);
-            state.currentMonth = dateVal.slice(0, 7);
-            state.amountStr = '0';
-            state.calcAcc = null;
-            state.calcOp = null;
-            state.calcWaitingNext = false;
-            document.getElementById('memoInput').value = '';
-            btn.disabled = false;
-            setLoading(false);
-            renderAll();
-            showToast('オフライン保存しました（復帰時に自動送信）');
-          });
+          }
+        })
+        .catch(() => {
+          addToPendingQueue(rec);
+        });
       } else {
         state.records.push(rec);
         saveLocal(STORAGE_KEY, state.records);
@@ -1560,36 +1548,22 @@
       };
       closeEditModal();
 
-      if (isGAS) {
-        setLoading(true, '更新中...');
-        google.script.run
-          .withSuccessHandler(() => {
-            const idx = state.records.findIndex(r => String(r.id) === String(id));
-            if (idx >= 0) state.records[idx] = updated;
-            setLoading(false);
-            renderAll();
-            showToast('更新しました');
-          })
-          .withFailureHandler(() => {
-            setLoading(false);
-            showToast('更新に失敗しました');
-          })
-          .updateRecord(updated);
-      } else if (hasRemoteAPI()) {
-        setLoading(true, '更新中...');
-        apiPost('updateRecord', updated)
-          .then(() => {
-            const idx = state.records.findIndex(r => String(r.id) === String(id));
-            if (idx >= 0) state.records[idx] = updated;
-            saveLocal(STORAGE_KEY, state.records);
-            setLoading(false);
-            renderAll();
-            showToast('更新しました');
-          })
-          .catch(() => {
-            setLoading(false);
-            showToast('更新に失敗しました');
-          });
+      const idx = state.records.findIndex(r => String(r.id) === String(id));
+    if (idx >= 0) state.records[idx] = updated;
+    saveLocal(STORAGE_KEY, state.records);
+    renderAll();
+    showToast('更新しました');
+    if (isGAS) {
+      google.script.run
+        .withFailureHandler(() => {
+          showToast('更新に失敗しました');
+        })
+        .updateRecord(updated);
+    } else if (hasRemoteAPI()) {
+      apiPost('updateRecord', updated)
+        .catch(() => {
+          showToast('更新に失敗しました');
+        });
       } else {
         const idx = state.records.findIndex(r => String(r.id) === String(id));
         if (idx >= 0) state.records[idx] = updated;
@@ -1604,35 +1578,22 @@
       if (!id) return;
       closeEditModal();
 
-      if (isGAS) {
-        setLoading(true, '削除中...');
-        google.script.run
-          .withSuccessHandler(() => {
-            fetchFromGAS(false);
-            showToast('削除しました');
-          })
-          .withFailureHandler(() => {
-            setLoading(false);
-            showToast('削除に失敗しました');
-          })
-          .deleteRecord(id);
-      } else if (hasRemoteAPI()) {
-        setLoading(true, '削除中...');
-        apiPost('deleteRecord', { id: id })
-          .then(() => {
-            fetchFromGAS(false);
-            showToast('削除しました');
-          })
-          .catch(() => {
-            setLoading(false);
-            showToast('削除に失敗しました');
-          });
-      } else {
-        state.records = state.records.filter(r => String(r.id) !== String(id));
-        saveLocal(STORAGE_KEY, state.records);
-        renderAll();
-        showToast('削除しました');
-      }
+      state.records = state.records.filter(r => String(r.id) !== String(id));
+    saveLocal(STORAGE_KEY, state.records);
+    renderAll();
+    showToast('削除しました');
+    if (isGAS) {
+      google.script.run
+        .withFailureHandler(() => {
+          showToast('削除に失敗しました');
+        })
+        .deleteRecord(id);
+    } else if (hasRemoteAPI()) {
+      apiPost('deleteRecord', { id: id })
+        .catch(() => {
+          showToast('削除に失敗しました');
+        });
+    }
     }
 
     // Fixed Subscriptions Modal
@@ -1684,36 +1645,29 @@
       }));
       closeFixedModal();
 
-      if (isGAS) {
-        setLoading(true, '固定費を登録中...');
-        google.script.run
-          .withSuccessHandler(() => {
-            fetchFromGAS(false);
-            showToast(`固定費${recs.length}件を登録しました`);
-          })
-          .withFailureHandler(() => {
-            setLoading(false);
-            showToast('登録に失敗しました');
-          })
-          .addBatchRecords(recs);
-      } else if (hasRemoteAPI()) {
-        setLoading(true, '固定費を登録中...');
-        apiPost('addBatchRecords', recs)
-          .then(() => {
-            fetchFromGAS(false);
-            showToast(`固定費${recs.length}件を登録しました`);
-          })
-          .catch(() => {
-            setLoading(false);
-            showToast('登録に失敗しました');
-          });
-      } else {
-        state.records.push(...recs);
-        saveLocal(STORAGE_KEY, state.records);
-        state.currentMonth = dateVal.slice(0, 7);
-        renderAll();
-        showToast(`固定費${recs.length}件を登録しました`);
-      }
+      state.records.push(...recs);
+    saveLocal(STORAGE_KEY, state.records);
+    state.currentMonth = dateVal.slice(0, 7);
+    renderAll();
+    showToast(`固定費${recs.length}件を登録しました`);
+    if (isGAS) {
+      google.script.run
+        .withSuccessHandler(() => {
+          fetchFromGAS(false);
+        })
+        .withFailureHandler(() => {
+          showToast('登録に失敗しました');
+        })
+        .addBatchRecords(recs);
+    } else if (hasRemoteAPI()) {
+      apiPost('addBatchRecords', recs)
+        .then(() => {
+          fetchFromGAS(false);
+        })
+        .catch(() => {
+          showToast('登録に失敗しました');
+        });
+    }
     }
 
     // Goal Modal
