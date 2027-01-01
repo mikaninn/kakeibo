@@ -643,8 +643,7 @@
     }
 
     function formatShortYen(num) {
-      if (num >= 10000) return (num / 10000).toFixed(1).replace(/\.0$/, '') + '万';
-      return num.toLocaleString('ja-JP');
+      return Math.round(num).toLocaleString('ja-JP');
     }
 
     function formatJapaneseDate(isoStr) {
@@ -1292,8 +1291,8 @@
           <button type="button" data-calday="${iso}" class="h-12 rounded-xl flex flex-col items-center justify-start pt-1 px-0.5 transition ${bgCls}">
             <span class="num-font text-[11px] font-bold leading-none ${dayColor}">${d}</span>
             <div class="mt-0.5 flex flex-col items-center leading-none gap-0.5 w-full overflow-hidden">
-              ${info && info.exp > 0 ? `<span class="num-font text-[9px] font-bold truncate ${selected ? 'text-[#ff9c87]' : 'text-[#ff6b4a]'}">-${formatShortYen(info.exp)}</span>` : ''}
-              ${info && info.inc > 0 ? `<span class="num-font text-[9px] font-bold truncate ${selected ? 'text-[#6ee7b7]' : 'text-[#16a374]'}">+${formatShortYen(info.inc)}</span>` : ''}
+              ${info && info.exp > 0 ? `<span class="num-font text-[8px] tracking-tighter font-bold whitespace-nowrap ${selected ? 'text-[#ff9c87]' : 'text-[#ff6b4a]'}">-${formatShortYen(info.exp)}</span>` : ''}
+              ${info && info.inc > 0 ? `<span class="num-font text-[8px] tracking-tighter font-bold whitespace-nowrap ${selected ? 'text-[#6ee7b7]' : 'text-[#16a374]'}">+${formatShortYen(info.inc)}</span>` : ''}
             </div>
           </button>
         `;
